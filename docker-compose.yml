@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: katalog-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: katalog
+      MYSQL_USER: katalog
+      MYSQL_PASSWORD: katalog123
+      MYSQL_ROOT_PASSWORD: rootkatalog123
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ukatalog", "-pkatalog123"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  mysql_data:

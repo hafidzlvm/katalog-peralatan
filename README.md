@@ -1,58 +1,154 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Katalog Peralatan Kantor
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi katalog peralatan kantor sederhana untuk uji seleksi programmer Laravel.
+Dibangun dengan **Laravel 13 + Blade + Tailwind CSS**, database **MySQL 8 di Docker**,
+autentikasi session, dan 2 peran: **Admin** (CRUD penuh) dan **Viewer** (hanya lihat).
 
-## About Laravel
+## Fitur
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Login 2 peran; otorisasi dicek di **backend** (middleware `role:admin` + policy), bukan sekadar menyembunyikan tombol.
+- CRUD peralatan: kode unik (wajib), nama wajib, kategori wajib dari seeder, status `aktif`/`nonaktif`.
+- Halaman daftar + form tambah/ubah (tanpa halaman detail).
+- Validasi backend: kode duplikat ditolak; edit tanpa mengganti kode tetap tersimpan.
+- Endpoint REST JSON `GET /api/equipment` → **401 untuk tamu**; halaman daftar memuat data via `fetch()` ke endpoint ini.
+- UI responsif (tabel di desktop, kartu di HP) dengan pesan validasi, empty state, error load, dan konfirmasi hapus.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Prasyarat
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.5 + Composer
+- Node.js 20+ (untuk build aset)
+- Docker + Docker Compose
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalasi
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <url-repo-private-anda> katalog-peralatan
+cd katalog-peralatan
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Setup Database (Docker)
 
-## Contributing
+Jalankan MySQL 8 lewat Docker Compose (port host **3307**):
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+docker compose up -d
+```
 
-## Code of Conduct
+Konfigurasi DB di `.env` (sudah sesuai `.env.example`):
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3307
+DB_DATABASE=katalog
+DB_USERNAME=katalog
+DB_PASSWORD=katalog123
+```
 
-## Security Vulnerabilities
+Migrasi + seeder (kategori, 2 akun uji, 6 data contoh):
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan migrate --seed
+```
 
-## License
+Build aset frontend:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+npm run build
+```
+
+Jalankan server:
+
+```bash
+php artisan serve        # http://127.0.0.1:8000
+```
+
+## Akun Uji
+
+| Peran   | Email          | Password | Hak akses                     |
+|---------|----------------|----------|-------------------------------|
+| Admin   | `admin@tes.test`  | `password` | CRUD penuh                  |
+| Viewer  | `viewer@tes.test` | `password` | Hanya melihat daftar         |
+
+## Cara Coba API
+
+Endpoint: `GET /api/equipment` (JSON, wajib login).
+
+Tamu (tanpa cookie session) → **401**:
+
+```bash
+curl -i http://127.0.0.1:8000/api/equipment
+# HTTP/1.1 401 Unauthorized
+```
+
+Login dulu untuk mendapatkan cookie, lalu panggil API:
+
+```bash
+# Ambil CSRF token + cookie
+curl -c /tmp/katalog-cookie.txt http://127.0.0.1:8000/login > /tmp/login.html
+TOKEN=$(grep -o 'name="_token" value="[^"]*"' /tmp/login.html | head -1 | sed 's/.*value="//;s/"//')
+
+# Login
+curl -b /tmp/katalog-cookie.txt -c /tmp/katalog-cookie.txt \
+  -X POST http://127.0.0.1:8000/login \
+  -d "_token=$TOKEN" \
+  -d "email=admin@tes.test" -d "password=password" -i
+
+# Panggil API (cookie hasil login)
+curl -b /tmp/katalog-cookie.txt -H "Accept: application/json" \
+  http://127.0.0.1:8000/api/equipment
+```
+
+Contoh respons 200:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "code": "EQ-0001",
+      "name": "Kursi Kantor",
+      "category_id": 1,
+      "category": "Furnitur",
+      "status": "aktif",
+      "created_at": "2026-12-16 10:00:00",
+      "updated_at": "2026-12-16 10:00:00"
+    }
+  ]
+}
+```
+
+## Perintah Tes
+
+```bash
+php artisan test --compact     # jalankan seluruh tes
+vendor/bin/pint --format agent # format kode (PHP)
+npm run build                  # build aset
+```
+
+3 tes wajib (fitur):
+
+1. `ViewerAccessTest` — viewer ditolak **403** saat create/update/delete via backend; tamu **401** di API.
+2. `EquipmentValidationTest::test_duplicate_code_is_rejected_and_not_saved` — kode duplikat ditolak, data tidak tersimpan.
+3. `EquipmentValidationTest::test_update_without_changing_code_succeeds` — edit tanpa ganti kode tetap tersimpan.
+
+## Struktur Penting
+
+```
+routes/web.php                       # route halaman + endpoint /api/equipment
+app/Http/Controllers/EquipmentController.php       # CRUD halaman
+app/Http/Controllers/Api/EquipmentController.php   # JSON (401 utk tamu)
+app/Http/Requests/                    # validasi backend (unique kode, ignore saat update)
+app/Policies/EquipmentPolicy.php       # otorisasi per peran
+database/seeders/                     # kategori, akun uji, data contoh
+tests/Feature/                        # tes PHPUnit
+```
+
+## Catatan
+
+- Tanpa registrasi, lupa password, pencarian, filter, API eksternal, atau modul tambahan — sesuai lingkup uji.
+- Berjalan sepenuhnya lokal (tanpa hosting).
